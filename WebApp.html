@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Web App | Snake</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #eef3ed;
+            color: #183129;
+            font-family: system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 36rem;
+            margin: auto;
+            padding: 1.5rem 1rem 2rem;
+        }
+
+        nav {
+            display: flex;
+            gap: 1rem;
+        }
+
+        a { color: #245c49; }
+
+        h1 { margin-bottom: 0.4rem; }
+
+        p { line-height: 1.5; }
+
+        .game {
+            padding: 1rem;
+            border-radius: 1rem;
+            background: #fff;
+        }
+
+        .game-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+        }
+
+        #status {
+            min-height: 1.5em;
+            margin: 0.65rem 0;
+        }
+
+        button {
+            min-width: 2.75rem;
+            min-height: 2.75rem;
+            padding: 0.4rem 0.8rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background: #245c49;
+            color: #fff;
+            font: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        :focus-visible {
+            outline: 3px solid #bd541d;
+            outline-offset: 3px;
+        }
+
+        .direction-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 2.75rem);
+            justify-content: center;
+            gap: 0.4rem;
+        }
+
+        .direction-pad button:first-child {
+            grid-column: 2;
+        }
+
+        .direction-pad button:nth-child(2) {
+            grid-column: 1;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <nav aria-label="Main navigation">
+            <a href="index.html">Home</a>
+            <a href="Fromscratch.html">From Scratch</a>
+        </nav>
+        <h1>Web App: Snake</h1>
+        <p>Press Start, then steer with the arrow keys, WASD, or the buttons below the board.
+            Eat the orange food to score and grow. Avoid the walls and your own tail.</p>
+        <section class="game" aria-label="Snake game">
+            <div class="game-header">
+                <strong>Score: <span id="score">0</span></strong>
+                <button id="start" type="button">Start</button>
+            </div>
+            <canvas id="board" width="480" height="480" role="img" aria-label="Snake game board"></canvas>
+            <p id="status" role="status">Ready to play.</p>
+            <div class="direction-pad" role="group" aria-label="Directional controls">
+                <button type="button" data-direction="up" aria-label="Up">↑</button>
+                <button type="button" data-direction="left" aria-label="Left">←</button>
+                <button type="button" data-direction="down" aria-label="Down">↓</button>
+                <button type="button" data-direction="right" aria-label="Right">→</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const board = document.querySelector('#board');
+        const context = board.getContext('2d');
+        const scoreDisplay = document.querySelector('#score');
+        const status = document.querySelector('#status');
+        const start = document.querySelector('#start');
+        const size = 20;
+        const cell = board.width / size;
+        const directions = {
+            up: { x: 0, y: -1 },
+            left: { x: -1, y: 0 },
+            down: { x: 0, y: 1 },
+            right: { x: 1, y: 0 }
+        };
+        const keys = new Map([
+            ['arrowup', 'up'], ['w', 'up'],
+            ['arrowleft', 'left'], ['a', 'left'],
+            ['arrowdown', 'down'], ['s', 'down'],
+            ['arrowright', 'right'], ['d', 'right']
+        ]);
+
+        let snake;
+        let food;
+        let direction;
+        let nextDirection;
+        let score;
+        let timer = null;
+
+        function sameCell(first, second) {
+            return first.x === second.x && first.y === second.y;
+        }
+
+        function placeFood() {
+            const empty = [];
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    const position = { x, y };
+                    if (!snake.some(segment => sameCell(segment, position))) {
+                        empty.push(position);
+                    }
+                }
+            }
+            return empty[Math.floor(Math.random() * empty.length)];
+        }
+
+        function reset() {
+            snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+            food = placeFood();
+            direction = directions.right;
+            nextDirection = direction;
+            score = 0;
+            scoreDisplay.textContent = score;
+            draw();
+        }
+
+        function draw() {
+            context.fillStyle = '#142c24';
+            context.fillRect(0, 0, board.width, board.height);
+
+            if (food) {
+                context.fillStyle = '#ffad61';
+                context.beginPath();
+                context.arc((food.x + 0.5) * cell, (food.y + 0.5) * cell, cell * 0.33, 0, 2 * Math.PI);
+                context.fill();
+            }
+
+            snake.forEach((segment, index) => {
+                context.fillStyle = index === 0 ? '#d4f78e' : '#8dd273';
+                context.fillRect(segment.x * cell + 1, segment.y * cell + 1, cell - 2, cell - 2);
+            });
+        }
+
+        function steer(name) {
+            if (timer === null || nextDirection !== direction) return;
+            const turn = directions[name];
+            if (turn.x + direction.x !== 0 || turn.y + direction.y !== 0) {
+                nextDirection = turn;
+            }
+        }
+
+        function finish(message) {
+            clearInterval(timer);
+            timer = null;
+            status.textContent = message;
+            start.textContent = 'Play again';
+        }
+
+        function step() {
+            direction = nextDirection;
+            const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+            const hitWall = head.x < 0 || head.x >= size || head.y < 0 || head.y >= size;
+            const ateFood = sameCell(head, food);
+            const occupied = ateFood ? snake : snake.slice(0, -1);
+
+            if (hitWall || occupied.some(segment => sameCell(segment, head))) {
+                finish('Game over. Final score: ' + score + '.');
+                return;
+            }
+
+            snake.unshift(head);
+            if (ateFood) {
+                scoreDisplay.textContent = ++score;
+                food = placeFood();
+                if (!food) finish('You filled the board! Final score: ' + score + '.');
+            } else {
+                snake.pop();
+            }
+            draw();
+        }
+
+        start.addEventListener('click', () => {
+            clearInterval(timer);
+            reset();
+            timer = setInterval(step, 145);
+            start.textContent = 'Restart';
+            status.textContent = 'Playing.';
+        });
+
+        window.addEventListener('keydown', event => {
+            const name = keys.get(event.key.toLowerCase());
+            if (name && timer !== null && !event.metaKey && !event.ctrlKey && !event.altKey) {
+                event.preventDefault();
+                steer(name);
+            }
+        });
+
+        document.querySelectorAll('[data-direction]').forEach(button => {
+            button.addEventListener('click', () => steer(button.dataset.direction));
+        });
+
+        reset();
+    </script>
+</body>
+</html>
